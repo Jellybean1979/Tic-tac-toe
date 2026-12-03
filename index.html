@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic-Tac-Toe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful classroom game, deadpan opponent
+   IDEA: a chalkboard on a classroom wall; the computer draws (and erases) in chalk
+   PICTURE: the board itself, in a wooden frame, with the opponent's screen-face above
+   COLOUR and TYPE: slate green, chalk white, yellow + pink chalk, warm wood; Patrick Hand + Nunito
+   LAYOUT: one centred column: opponent, board, status, chat */
+:root{color-scheme:light dark;--bg:light-dark(#e8dfcb,#16120e);--ink:light-dark(#2b2118,#efe6d6);--slate:#1f3b33;--slate2:#264a40;--chalk:#f3f0e6;--yel:#f6d55c;--pink:#ff8fa8;--wood:#8b5a32;--wood2:#6b4224;--muted:light-dark(#6d5d4b,#b5a690)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:clamp(16px,4vw,36px) 16px 40px;display:flex;flex-direction:column;gap:16px}
+h1{font:400 clamp(34px,8vw,48px)/1.05 "Patrick Hand",cursive;margin:0;text-align:center}
+.opp{display:flex;align-items:center;gap:14px;background:var(--wood);color:#fff4e4;border-radius:16px;padding:10px 14px;box-shadow:inset 0 -4px 0 var(--wood2)}
+.opp svg{width:64px;height:52px;flex:none}
+.opp .who{flex:1}
+.opp b{display:block;font-size:17px}
+.opp small{font-size:13px;opacity:.85}
+.score{display:flex;gap:14px;font:400 26px/1 "Patrick Hand",cursive}
+.score span{display:flex;flex-direction:column;align-items:center}
+.score em{font:700 12px Nunito,sans-serif;font-style:normal;opacity:.8}
+</style>
+<div class="wrap">
+<h1>Tic-Tac-Toe</h1>
+<div class="opp">
+  <svg viewBox="0 0 64 52" aria-hidden="true">
+    <rect x="2" y="2" width="60" height="40" rx="7" fill="#2b2b2b" stroke="#1a1a1a" stroke-width="2"/>
+    <rect x="7" y="7" width="50" height="30" rx="4" id="scr" fill="#7fd1b0"/>
+    <rect x="24" y="42" width="16" height="6" fill="#3a3a3a"/>
+    <g id="face" stroke="#173a2e" stroke-width="2.5" stroke-linecap="round" fill="none">
+      <path id="browL" d="M17 15 L25 15"/><path id="browR" d="M39 15 L47 15"/>
+      <circle cx="21" cy="20" r="2" fill="#173a2e" stroke="none"/><circle cx="43" cy="20" r="2" fill="#173a2e" stroke="none"/>
+      <path id="mouth" d="M25 29 Q32 31 39 29"/>
+    </g>
+  </svg>
+  <div class="who"><b>Computer</b><small id="mood">Ready to play</small></div>
+  <div class="score"><span id="sx">0<em>You</em></span><span id="sd">0<em>Draw</em></span><span id="so">0<em>CPU</em></span></div>
+</div>
+
+<style>
+.frame{background:linear-gradient(135deg,var(--wood),var(--wood2));padding:14px;border-radius:18px;box-shadow:0 14px 30px -12px rgba(0,0,0,.5)}
+.slate{position:relative;background:radial-gradient(120% 90% at 30% 20%,var(--slate2),var(--slate));border-radius:8px;aspect-ratio:1;overflow:hidden}
+.grid{position:absolute;inset:6%;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr))}
+.cell{border:0;background:none;padding:10%;cursor:pointer;position:relative}
+.cell:focus-visible{outline:3px dashed var(--yel);outline-offset:-6px}
+.cell:disabled{cursor:default}
+.cell svg{width:100%;height:100%;overflow:visible}
+.cell path,.cell circle{fill:none;stroke-width:9;stroke-linecap:round;filter:url(#rough)}
+.x{stroke:var(--chalk)}.o{stroke:var(--pink)}
+.draw{stroke-dasharray:var(--l);stroke-dashoffset:var(--l);animation:dr .35s ease-out forwards}
+.draw.d2{animation-delay:.25s}
+@keyframes dr{to{stroke-dashoffset:0}}
+.lines{position:absolute;inset:6%;pointer-events:none}
+.lines path{stroke:var(--chalk);stroke-width:4;opacity:.85;stroke-linecap:round;filter:url(#rough)}
+.win{position:absolute;inset:6%;pointer-events:none;width:88%;height:88%}
+.win path{stroke:var(--yel);stroke-width:7;stroke-linecap:round;stroke-dasharray:400;stroke-dashoffset:400;animation:dr .5s .2s forwards}
+.eraser{position:absolute;top:-10%;left:-45%;width:40%;height:120%;background:linear-gradient(90deg,transparent,rgba(243,240,230,.25) 30%,rgba(243,240,230,.35));border-radius:10px;opacity:0;pointer-events:none}
+.erasing .eraser{animation:wipe .9s ease-in-out}
+@keyframes wipe{0%{left:-45%;opacity:1}100%{left:110%;opacity:1}}
+.shake{animation:sh .45s}
+@keyframes sh{20%{transform:translateX(-8px) rotate(-1deg)}40%{transform:translateX(8px) rotate(1deg)}60%{transform:translateX(-6px)}80%{transform:translateX(5px)}}
+.tray{height:10px;margin:8px 8% -6px;background:var(--wood2);border-radius:0 0 6px 6px;position:relative}
+.tray::before{content:"";position:absolute;left:12%;top:-4px;width:26px;height:6px;background:var(--chalk);border-radius:3px}
+.tray::after{content:"";position:absolute;right:18%;top:-6px;width:44px;height:9px;background:#c9b48d;border-radius:3px}
+.status{text-align:center;font:400 26px/1.1 "Patrick Hand",cursive;min-height:30px}
+.again{display:block;margin:0 auto;min-height:44px;padding:0 22px;border-radius:22px;border:2px solid currentColor;background:transparent;color:var(--ink);font-weight:800;cursor:pointer}
+.again:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.again[hidden]{display:none}
+</style>
+<svg width="0" height="0" style="position:absolute"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/></filter></svg>
+<div class="frame" id="frame">
+  <div class="slate" id="slate">
+    <svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M100 6 L101 294"/><path d="M200 8 L199 292"/><path d="M6 100 L294 101"/><path d="M8 200 L292 199"/>
+    </svg>
+    <div class="grid" id="grid" role="grid" aria-label="Board"></div>
+    <svg class="win" id="win" viewBox="0 0 300 300" aria-hidden="true"></svg>
+    <div class="eraser"></div>
+  </div>
+  <div class="tray"></div>
+</div>
+<div class="status" id="status" aria-live="polite">Your move — you're X</div>
+<button class="again" id="again" hidden>Play again</button>
+
+<style>
+.chat{background:light-dark(#fffaf0,#221c16);border:1px solid light-dark(#d9ccb2,#3a3026);border-radius:16px;overflow:hidden}
+.chat h2{margin:0;padding:10px 14px;font-size:14px;font-weight:800;border-bottom:1px solid light-dark(#e6dbc4,#342a20);color:var(--muted)}
+.log{height:150px;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:85%;padding:6px 11px;border-radius:14px;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.msg.cpu{background:light-dark(#e6efe9,#21332c);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.me{background:light-dark(#2b2118,#efe6d6);color:light-dark(#fff,#1b150f);align-self:flex-end;border-bottom-right-radius:4px}
+.msg.mad{background:#c8283c;color:#fff;font-weight:800}
+.send{display:flex;gap:8px;padding:10px;border-top:1px solid light-dark(#e6dbc4,#342a20)}
+.send input{flex:1;min-height:44px;font-size:16px;padding:0 14px;border-radius:22px;border:1px solid light-dark(#cdbfa4,#463a2e);background:light-dark(#fff,#16120e);color:var(--ink)}
+.send input:focus-visible,.send button:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
+.send button{min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--slate);color:var(--chalk);font-weight:800;cursor:pointer}
+</style>
+<section class="chat" aria-label="Chat with your opponent">
+  <h2>Chat with Computer</h2>
+  <div class="log" id="log"></div>
+  <form class="send" id="form">
+    <input id="say" autocomplete="off" placeholder="Say something…" aria-label="Message">
+    <button type="submit">Send</button>
+  </form>
+</section>
+
+<style>
+.foot{text-align:center;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px}
+.foot a{color:inherit}
+#versionTag{font-weight:700}
+</style>
+<footer class="foot">
+  <span>by Gary Langley</span>
+  <span>build <a id="versionTag" href="https://github.com/jellybean1979" target="_blank" rel="noopener">loading…</a></span>
+</footer>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let board,over,busy,cheated,score={X:0,O:0,D:0},timers=[];
+const grid=$('grid');
+
+const shapes={
+  X:'<svg viewBox="0 0 100 100"><path class="x draw" style="--l:120" d="M18 20 Q50 48 82 80"/><path class="x draw d2" style="--l:120" d="M80 18 Q52 50 20 82"/></svg>',
+  O:'<svg viewBox="0 0 100 100"><path class="o draw" style="--l:250" d="M50 14 C80 13 88 42 86 54 C83 78 62 88 46 86 C24 83 13 64 15 46 C17 28 33 15 54 17"/></svg>'
+};
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
+
+function render(changed=[]){
+  [...grid.children].forEach((c,i)=>{
+    const v=board[i];
+    if(changed.includes(i)||c.dataset.v!==v){c.innerHTML=v?shapes[v]:'';c.dataset.v=v}
+    c.disabled=over||busy||!!v;
+    c.setAttribute('aria-label',`Square ${i+1}: ${v||'empty'}`);
+  });
+}
+function build(){
+  grid.innerHTML=Array.from({length:9},(_,i)=>`<button class="cell" id="c${i}" data-i="${i}" data-v=""></button>`).join('');
+}
+function updScore(){
+  $('sx').firstChild.nodeValue=score.X;$('sd').firstChild.nodeValue=score.D;$('so').firstChild.nodeValue=score.O;
+}
+function face(m){
+  const f={
+    calm:['M17 15 L25 15','M39 15 L47 15','M25 29 Q32 31 39 29','#7fd1b0','Ready to play'],
+    think:['M17 14 L25 16','M39 16 L47 14','M27 30 L37 30','#7fd1b0','Thinking…'],
+    smug:['M17 16 L25 13','M39 13 L47 16','M24 28 Q34 34 40 26','#9be3c4','Your move'],
+    innocent:['M17 13 Q21 10 25 13','M39 13 Q43 10 47 13','M28 30 Q32 28 36 30','#a9d8ff','Totally normal'],
+    mad:['M16 12 L26 17','M38 17 L48 12','M24 32 Q32 25 40 32','#ff6b6b','FURIOUS'],
+    sad:['M17 14 L25 12','M39 12 L47 14','M25 31 Q32 26 39 31','#7fd1b0','Hmph.']
+  }[m];
+  $('browL').setAttribute('d',f[0]);$('browR').setAttribute('d',f[1]);$('mouth').setAttribute('d',f[2]);
+  $('scr').setAttribute('fill',f[3]);$('mood').textContent=f[4];
+}
+function say(text,who='cpu',mad=false){
+  const d=document.createElement('div');
+  d.className='msg '+who+(mad?' mad':'');d.textContent=text;
+  $('log').appendChild(d);$('log').scrollTop=$('log').scrollHeight;
+}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const empties=()=>board.map((v,i)=>v?null:i).filter(i=>i!==null);
+const xs=()=>board.map((v,i)=>v==='X'?i:null).filter(i=>i!==null);
+function winner(){
+  for(const l of LINES){const[a,b,c]=l;if(board[a]&&board[a]===board[b]&&board[a]===board[c])return{p:board[a],l}}
+  return empties().length?null:{p:'D'};
+}
+function drawWin(l){
+  const pt=i=>[50+(i%3)*100,50+Math.floor(i/3)*100];
+  const[a,b]=[pt(l[0]),pt(l[2])];
+  $('win').innerHTML=`<path d="M${a[0]} ${a[1]} L${b[0]} ${b[1]}"/>`;
+}
+function finish(w){
+  over=true;
+  if(w.l)drawWin(w.l);
+  if(w.p==='X'){score.X++;$('status').textContent='You win!';face('sad');say(pick(['Lucky.','Fine. Good game.','I let you have that one.']))}
+  else if(w.p==='O'){score.O++;$('status').textContent='Computer wins';face('smug');say(pick(['Easy.','Better luck next time!','GG. I am very good at this.']))}
+  else{score.D++;$('status').textContent="It's a draw";face('calm');say('A draw. Respectable.')}
+  updScore();$('again').hidden=false;render();
+}
+function check(){const w=winner();if(w){finish(w);return true}return false}
+
+function newGame(msg){
+  clearTimers();
+  board=Array(9).fill('');over=false;busy=false;cheated=false;
+  $('win').innerHTML='';$('again').hidden=true;
+  build();render();face('calm');
+  $('status').textContent="Your move — you're X";
+  if(msg)say(msg);
+}
+
+grid.addEventListener('click',e=>{
+  const c=e.target.closest('.cell');if(!c||c.disabled)return;
+  const i=+c.dataset.i;
+  cheated=false;               // a cheat only counts until your next move
+  board[i]='X';render([i]);
+  if(check())return;
+  cpuTurn();
+});
+
+/* The computer: bad at the game, worse at honesty */
+const CHEATS=[
+  ()=>{const e=empties();if(e.length<2)return null;const[a,b]=shuffle(e);board[a]='O';board[b]='O';return[a,b]},           // two moves at once
+  ()=>{const x=xs();if(!x.length)return null;const i=pick(x);board[i]='O';return[i]},                                         // paints over your X
+  ()=>{const x=xs(),e=empties();if(!x.length||!e.length)return null;const i=pick(x),j=pick(e);board[i]='';board[j]='O';return[i,j]}, // erases your X and moves
+  ()=>{const x=xs(),e=empties();if(!x.length||e.length<2)return null;const i=pick(x);const[j,k]=shuffle(e);board[i]='';board[j]='X';board[k]='O';return[i,j,k]} // shoves your X somewhere useless
+];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function cpuTurn(){
+  busy=true;render();face('think');$('status').textContent='Computer is thinking…';
+  later(()=>{
+    let changed=null;
+    if(Math.random()<.6){for(const f of shuffle(CHEATS)){changed=f();if(changed)break}}
+    if(changed){cheated=true;face('innocent')}
+    else{const i=pick(empties());board[i]='O';changed=[i];face('smug')}   // plays a random square: not a strong player
+    busy=false;render(changed);
+    if(!check())$('status').textContent='Your move';
+  },700+Math.random()*500);
+}
+
+/* Chat */
+const ACCUSE=/cheat|chea+t|cheter|unfair|no fair|not fair|foul|illegal|liar|lying|stole|steal|took my|two moves|twice|erase|moved my|that.?s not|wtf|bs\b|hey!*$|seriously/i;
+const DENY=['I am not.','I am not cheating.',"I'm not. Your move.",'No I\'m not.','Not cheating. Just good.'];
+const SMALL=['Focus on the game.','Ok.','Mm-hm.','Your move.','I am a simple computer. I only play tic-tac-toe.','Good luck. You will need it.'];
+function rage(){
+  over=true;busy=true;clearTimers();render();
+  face('mad');$('status').textContent='…';
+  const f=$('frame');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');
+  say(pick(['EXCUSE ME?!','HOW DARE YOU.','I WOULD NEVER!!']),'cpu',true);
+  later(()=>say(pick(['Fuck you! I don\'t have to sit here and take this.','You know what? FINE.','Unbelievable. UNBELIEVABLE.']),'cpu',true),900);
+  later(()=>{
+    $('slate').classList.add('erasing');
+    later(()=>{board=Array(9).fill('');$('win').innerHTML='';render()},450);
+    later(()=>{$('slate').classList.remove('erasing');score={X:0,O:0,D:0};updScore();
+      newGame();face('sad');say("New game. And I'm erasing the score too.")},950);
+  },1800);
+}
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const t=$('say').value.trim();if(!t)return;
+  say(t,'me');$('say').value='';
+  if(busy&&!over)return later(()=>say('Shh. I\'m thinking.'),400);
+  if(ACCUSE.test(t)){
+    if(cheated)later(rage,500);
+    else later(()=>{say(pick(DENY));face('calm')},600);
+  }else later(()=>say(pick(SMALL)),600);
+});
+$('again').addEventListener('click',()=>newGame('Again? Sure.'));
+
+/* Build number: latest commit SHA from GitHub */
+const GH_OWNER='jellybean1979';
+const GH_REPO='tic-tac-toe';   // change to your repo name
+function updateCommitHash(){
+  const tag=document.getElementById('versionTag');
+  fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/commits?per_page=1`)
+    .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
+    .then(d=>{
+      const sha=d[0].sha;
+      tag.textContent=sha.slice(0,7);
+      tag.href=`https://github.com/${GH_OWNER}/${GH_REPO}/commit/${sha}`;
+    })
+    .catch(()=>{tag.textContent='dev';tag.href=`https://github.com/${GH_OWNER}/${GH_REPO}`});
+}
+updateCommitHash();
+
+newGame();say('Hi! Want to play? You go first.');updScore();
+}
+</script>
+</body>
+</html>
